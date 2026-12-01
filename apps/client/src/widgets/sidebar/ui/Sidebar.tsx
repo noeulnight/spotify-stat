@@ -152,7 +152,11 @@ export function Sidebar({
         )}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarFooterContent client={client} publicToken={publicToken} />
+        <SidebarFooterContent
+          client={client}
+          publicToken={publicToken}
+          showPlayback={pagePath !== "/now-playing"}
+        />
       </SidebarFooter>
     </SidebarPrimitive>
   );

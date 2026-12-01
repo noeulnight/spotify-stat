@@ -7,11 +7,12 @@ export const prerender = false;
 const publicToken = Astro.params.token!;
 ---
 
-<AppLayout title="Now playing · Spotistat" publicToken={publicToken}>
-  <section
-    class="-mt-2 flex h-[calc(100dvh-5.5rem)] min-h-80 flex-col md:h-[calc(100dvh-6.5rem)]"
-    aria-label="Now playing"
-  >
+<AppLayout
+  title="Now playing · Spotistat"
+  publicToken={publicToken}
+  fillContent
+>
+  <section class="flex min-h-0 flex-1 flex-col" aria-label="Now playing">
     <NowPlaying publicToken={publicToken} client:only="react">
       <PageSkeleton slot="fallback" layout="detail" />
     </NowPlaying>

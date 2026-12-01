@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { createPortal } from "react-dom";
-import { ImageIcon, X } from "lucide-react";
+import { ImageIcon, Maximize2, X } from "lucide-react";
 import {
   MediaInfo,
   PlaybackProgress,
   PlaybackControls,
   ArtistLink,
+  AlbumLink,
   SongLink,
   type CurrentlyPlayingResponse,
 } from "../../../entities/listening";
@@ -16,6 +17,7 @@ import { useIsMobile } from "../../../shared/lib/use-mobile";
 import { useSidebar } from "../../../shared/ui/sidebar";
 import { ResizablePlaybackPanel } from "./ResizablePlaybackPanel";
 import { LyricsContent } from "./LyricsContent";
+import { LyricsBackdrop } from "./LyricsBackdrop";
 import { LyricsWindowButton } from "./LyricsWindowButton";
 
 export function LyricsViewer({
@@ -26,6 +28,8 @@ export function LyricsViewer({
   publicToken?: string;
 }) {
   const { setOpenMobile } = useSidebar();
+  const prefix = publicToken ? `/share/${encodeURIComponent(publicToken)}` : "";
+  const pageHref = `${prefix}/now-playing`;
   const [open, setOpen] = useState(playback.isPlaying);
   const [wasPlaying, setWasPlaying] = useState(playback.isPlaying);
   if (wasPlaying !== playback.isPlaying) {
@@ -81,35 +85,43 @@ export function LyricsViewer({
         {target &&
           createPortal(
             <ResizablePlaybackPanel>
-              <header className="flex shrink-0 items-start gap-2 p-4">
-                <h2 className="min-w-0 flex-1 text-sm font-medium">
-                  Now playing
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Close now playing"
-                  onClick={() => setOpen(false)}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              </header>
-              <PlaybackInfo playback={playback} publicToken={publicToken} />
-              <LyricsBody
-                key={playback.track.id}
-                playback={playback}
-                publicToken={publicToken}
-              />
+              <LyricsSurface playback={playback}>
+                <header className="flex shrink-0 items-start gap-2 p-4">
+                  <h2 className="min-w-0 flex-1 text-sm font-medium">
+                    Now playing
+                  </h2>
+                  <a
+                    href={pageHref}
+                    aria-label="Open full lyrics page"
+                    title="Open full lyrics page"
+                    className={buttonVariants({
+                      variant: "ghost",
+                      size: "icon-sm",
+                    })}
+                  >
+                    <Maximize2 aria-hidden="true" />
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Close now playing"
+                    onClick={() => setOpen(false)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </header>
+                <PlaybackInfo playback={playback} publicToken={publicToken} />
+                <LyricsBody playback={playback} publicToken={publicToken} />
+              </LyricsSurface>
             </ResizablePlaybackPanel>,
             target,
           )}
       </Collapsible.Root>
     );
   }
-  const prefix = publicToken ? `/share/${encodeURIComponent(publicToken)}` : "";
   return (
     <a
-      href={`${prefix}/now-playing`}
+      href={pageHref}
       aria-label="Open now playing"
       className={buttonVariants({
         variant: "ghost",
@@ -127,10 +139,12 @@ export function PlaybackInfo({
   playback,
   publicToken,
   floating = false,
+  page = false,
 }: {
   playback: CurrentlyPlayingResponse;
   publicToken?: string;
   floating?: boolean;
+  page?: boolean;
 }) {
   const artists = playback.artists.map((artist, index) => (
     <span key={artist.id}>
@@ -143,7 +157,7 @@ export function PlaybackInfo({
       className={
         floating
           ? "lyrics-window-player space-y-3"
-          : "shrink-0 space-y-3 px-4 pb-4"
+          : `shrink-0 space-y-3 px-4 pb-4 ${page ? "@2xl/now-playing:mx-auto @2xl/now-playing:w-full @2xl/now-playing:max-w-md" : ""}`
       }
     >
       {floating ? (
@@ -157,7 +171,9 @@ export function PlaybackInfo({
           <p className="truncate text-sm text-muted-foreground">{artists}</p>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
+        <div
+          className={`flex items-center gap-2 ${page ? "@2xl/now-playing:hidden" : ""}`}
+        >
           <div className="min-w-0 flex-1">
             <MediaInfo
               marquee
@@ -172,6 +188,38 @@ export function PlaybackInfo({
           <LyricsWindowButton publicToken={publicToken} />
         </div>
       )}
+      {page && (
+        <div className="hidden @2xl/now-playing:block">
+          <AlbumLink
+            album={{ id: playback.album.id, name: "View album" }}
+            publicToken={publicToken}
+          >
+            <span className="sr-only">View album</span>
+            <Avatar className="mx-auto aspect-square h-auto w-[min(100%,24rem,45dvh)] rounded-2xl shadow-lg after:rounded-[inherit]">
+              <AvatarImage
+                src={playback.album.imageUrl ?? undefined}
+                alt=""
+                className="rounded-[inherit]"
+              />
+              <AvatarFallback className="rounded-[inherit]">
+                <ImageIcon aria-hidden="true" className="size-12" />
+              </AvatarFallback>
+            </Avatar>
+          </AlbumLink>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <p className="min-w-0 truncate text-xl font-semibold">
+              <SongLink
+                song={{ id: playback.track.id, name: playback.track.name }}
+                publicToken={publicToken}
+              />
+            </p>
+            <LyricsWindowButton publicToken={publicToken} />
+          </div>
+          <p className="truncate text-center text-sm text-muted-foreground">
+            {artists}
+          </p>
+        </div>
+      )}
       <PlaybackProgress playback={playback} />
       {!publicToken && (
         <div className={floating ? "lyrics-window-controls" : undefined}>
@@ -182,24 +230,46 @@ export function PlaybackInfo({
   );
 }
 
+export function LyricsSurface({
+  playback,
+  children,
+}: {
+  playback: CurrentlyPlayingResponse;
+  children: ReactNode;
+}) {
+  const cover = playback.album.imageUrl;
+  return (
+    <div
+      data-lyrics-artwork={cover ? "" : undefined}
+      className={`relative isolate flex min-h-0 flex-1 flex-col overflow-hidden ${cover ? "dark bg-neutral-950 text-foreground" : ""}`}
+    >
+      {cover && (
+        <LyricsBackdrop imageUrl={cover} playing={playback.isPlaying} />
+      )}
+      {children}
+    </div>
+  );
+}
+
 export function LyricsBody({
   playback,
   publicToken,
-  floating = false,
+  mode = "panel",
 }: {
   playback: CurrentlyPlayingResponse;
   publicToken?: string;
-  floating?: boolean;
+  mode?: "panel" | "floating" | "page";
 }) {
   return (
     <div
-      className={`flex min-h-0 flex-1 flex-col overflow-hidden ${floating ? "px-4" : "px-6 py-4"}`}
+      className={`flex min-h-0 flex-1 flex-col overflow-hidden ${mode === "floating" ? "px-4" : "px-6 py-4"}`}
     >
       <LyricsContent
+        key={playback.track.id}
         trackId={playback.track.id}
         playback={playback}
         publicToken={publicToken}
-        mode={floating ? "floating" : "panel"}
+        mode={mode}
       />
     </div>
   );

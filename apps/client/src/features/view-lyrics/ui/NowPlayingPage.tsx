@@ -4,7 +4,7 @@ import { createListeningQueries } from "../../../entities/listening";
 import { useApiRuntime } from "../../../shared/api";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/skeleton";
-import { LyricsBody, PlaybackInfo } from "./LyricsViewer";
+import { LyricsBody, LyricsSurface, PlaybackInfo } from "./LyricsViewer";
 
 export function NowPlayingPage({
   publicToken,
@@ -33,11 +33,12 @@ export function NowPlayingPage({
       playback={current}
       publicToken={publicToken}
       floating={floating}
+      page={!floating}
     />
   ) : null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="@container/now-playing relative flex min-h-0 flex-1 flex-col">
       {loading ? (
         <div
           role="status"
@@ -67,16 +68,27 @@ export function NowPlayingPage({
           {publicToken ? "Share unavailable" : "Log in to view playback"}
         </p>
       ) : current ? (
-        <>
-          {!floating && playbackInfo}
-          <LyricsBody
-            key={current.track.id}
-            playback={current}
-            publicToken={publicToken}
-            floating={floating}
-          />
+        <LyricsSurface playback={current}>
+          <div
+            className={
+              floating
+                ? "flex min-h-0 flex-1 flex-col"
+                : "flex min-h-0 flex-1 flex-col @2xl/now-playing:grid @2xl/now-playing:grid-cols-[minmax(14rem,2fr)_minmax(0,3fr)]"
+            }
+          >
+            {!floating && (
+              <div className="shrink-0 pt-4 @2xl/now-playing:flex @2xl/now-playing:min-w-0 @2xl/now-playing:flex-col @2xl/now-playing:justify-center @2xl/now-playing:px-6 @2xl/now-playing:pt-0">
+                {playbackInfo}
+              </div>
+            )}
+            <LyricsBody
+              playback={current}
+              publicToken={publicToken}
+              mode={floating ? "floating" : "page"}
+            />
+          </div>
           {floating && playbackInfo}
-        </>
+        </LyricsSurface>
       ) : (
         <p className="flex flex-1 items-center justify-center text-muted-foreground">
           Nothing playing

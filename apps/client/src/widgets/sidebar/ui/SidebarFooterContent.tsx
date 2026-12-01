@@ -19,9 +19,11 @@ import { Skeleton } from "../../../shared/ui/skeleton";
 export function SidebarFooterContent({
   client,
   publicToken,
+  showPlayback = true,
 }: {
   client: ApiClient;
   publicToken?: string;
+  showPlayback?: boolean;
 }) {
   const queryClient = useQueryClient();
   const signOut = useMutation({
@@ -32,7 +34,10 @@ export function SidebarFooterContent({
     },
   });
   const account = useAccount(client);
-  const playback = useCurrentlyPlaying(client, account.data?.status === true);
+  const playback = useCurrentlyPlaying(
+    client,
+    showPlayback && account.data?.status === true,
+  );
 
   if (account.isPending) {
     return (
@@ -93,38 +98,40 @@ export function SidebarFooterContent({
 
   return (
     <div className="space-y-1">
-      <section aria-label="Now playing" className="px-2 py-2 empty:hidden">
-        {playback.isPending ? (
-          <div
-            role="status"
-            aria-label="Loading playback"
-            className="flex items-center gap-3"
-          >
-            <Skeleton className="size-10 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-3 w-2/3" />
-            </div>
-          </div>
-        ) : playback.isError ? (
-          <div className="space-y-1">
-            <p role="alert" className="text-sm text-muted-foreground">
-              Playback unavailable
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void playback.refetch()}
+      {showPlayback && (
+        <section aria-label="Now playing" className="px-2 py-2 empty:hidden">
+          {playback.isPending ? (
+            <div
+              role="status"
+              aria-label="Loading playback"
+              className="flex items-center gap-3"
             >
-              Retry
-            </Button>
-          </div>
-        ) : (
-          current && (
-            <LyricsViewer playback={current} publicToken={publicToken} />
-          )
-        )}
-      </section>
+              <Skeleton className="size-10 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            </div>
+          ) : playback.isError ? (
+            <div className="space-y-1">
+              <p role="alert" className="text-sm text-muted-foreground">
+                Playback unavailable
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void playback.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : (
+            current && (
+              <LyricsViewer playback={current} publicToken={publicToken} />
+            )
+          )}
+        </section>
+      )}
       <div className="flex min-w-0 items-center gap-2 px-2 py-1">
         {publicToken ? (
           <div className="flex min-w-0 flex-1 items-center gap-2">

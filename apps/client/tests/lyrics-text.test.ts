@@ -86,8 +86,45 @@ test("lyrics before the first timestamp remain upcoming without a highlight", ()
       lyrics: { ...lyrics, syncedLyrics: "[00:05.00]First\n[00:10.00]Next" },
       trackId: "song",
       playback: { ...playback, progressMs: 0 },
+      mode: "full",
     }),
   );
   assert.equal([...waiting.matchAll(/data-state="upcoming"/g)].length, 2);
   assert.doesNotMatch(waiting, /aria-current=|--lyrics-progress|font-bold/);
+});
+
+test("the playback widget marks intros, long gaps and timed blank rows as interludes", () => {
+  const timedLyrics = {
+    ...lyrics,
+    syncedLyrics:
+      "[00:04.00]First\n[00:16.00]Second\n[00:19.00]\n[00:20.00]Last",
+  };
+  const render = (
+    progressMs: number,
+    mode: "panel" | "floating" | "page" | "full",
+  ) =>
+    renderToStaticMarkup(
+      createElement(LyricsText, {
+        lyrics: timedLyrics,
+        trackId: "song",
+        playback: {
+          ...playback,
+          progressMs,
+          track: { ...playback.track, durationMs: 30000 },
+        },
+        mode,
+      }),
+    );
+  for (const mode of ["panel", "floating", "page"] as const) {
+    for (const position of [0, 3999, 11000, 15999, 19000]) {
+      assert.match(
+        render(position, mode),
+        /aria-current="true"[^>]*><span class="lyrics-text__interlude" data-playing="false"/,
+      );
+    }
+    for (const position of [4000, 10999, 16000, 20000, 29000]) {
+      assert.doesNotMatch(render(position, mode), /lyrics-text__interlude/);
+    }
+  }
+  assert.doesNotMatch(render(11000, "full"), /lyrics-text__interlude/);
 });

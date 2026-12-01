@@ -56,6 +56,21 @@ export function activeLyricIndex(lines: LyricLine[], positionMs: number) {
   return index;
 }
 
+export function addInterludeRows(lines: LyricLine[]): LyricLine[] {
+  const rows: LyricLine[] = [];
+  if ((lines[0]?.timeMs ?? 0) >= 4000) rows.push({ timeMs: 0, text: "" });
+
+  for (const [index, line] of lines.entries()) {
+    rows.push(line);
+    const next = lines[index + 1];
+    // Match the desktop widget's timing when the lyrics lack an explicit gap.
+    if (line.text && next && next.timeMs - line.timeMs >= 12000) {
+      rows.push({ timeMs: line.timeMs + 7000, text: "" });
+    }
+  }
+  return rows;
+}
+
 export function activeSongLyricIndex(
   lines: LyricLine[],
   trackId: string,

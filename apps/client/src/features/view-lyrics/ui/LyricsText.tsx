@@ -12,6 +12,7 @@ import type {
 } from "../../../entities/listening";
 import {
   activeSongLyricIndex,
+  addInterludeRows,
   getLyricsText,
   parseLyrics,
 } from "../model/lyrics";
@@ -26,13 +27,16 @@ export function LyricsText({
   lyrics: TrackLyrics;
   trackId: string;
   playback?: CurrentlyPlayingResponse | null;
-  mode?: "panel" | "preview" | "full" | "floating";
+  mode?: "panel" | "preview" | "full" | "floating" | "page";
   className?: string;
 }) {
-  const lines = useMemo(
-    () => parseLyrics(lyrics.syncedLyrics),
-    [lyrics.syncedLyrics],
-  );
+  const current = playback?.track.id === trackId ? playback : null;
+  const showInterludes =
+    Boolean(current) && mode !== "preview" && mode !== "full";
+  const lines = useMemo(() => {
+    const parsed = parseLyrics(lyrics.syncedLyrics);
+    return showInterludes ? addInterludeRows(parsed) : parsed;
+  }, [lyrics.syncedLyrics, showInterludes]);
   const [now, setNow] = useState(Date.now);
   const viewportRef = useRef<HTMLSpanElement>(null);
   const activeRef = useRef<HTMLSpanElement>(null);
@@ -43,7 +47,6 @@ export function LyricsText({
     userScrolling.current = true;
     userScrollUntil.current = Date.now() + 750;
   };
-  const current = playback?.track.id === trackId ? playback : null;
   const active = activeSongLyricIndex(lines, trackId, current, now);
   const position = current ? getPlaybackProgress(current, now).positionMs : 0;
   const start = lines[active]?.timeMs ?? 0;
@@ -183,7 +186,22 @@ export function LyricsText({
                   : undefined
               }
             >
-              <span className="lyrics-text__words">{line.text}</span>
+              {showInterludes &&
+              index === active &&
+              !line.text &&
+              position < end ? (
+                <span
+                  className="lyrics-text__interlude"
+                  data-playing={current?.isPlaying}
+                >
+                  <span className="sr-only">Interlude</span>
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                </span>
+              ) : (
+                <span className="lyrics-text__words">{line.text}</span>
+              )}
             </span>
           ))}
         </span>

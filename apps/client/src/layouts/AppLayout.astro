@@ -7,10 +7,16 @@ import { SocialPreview, type PreviewKind } from "../features/social-preview";
 interface Props {
   title?: string;
   publicToken?: string;
+  fillContent?: boolean;
   social?: { kind: PreviewKind; id: string };
 }
 
-const { title = "Spotistat", publicToken, social } = Astro.props;
+const {
+  title = "Spotistat",
+  publicToken,
+  social,
+  fillContent = false,
+} = Astro.props;
 const activePath = Astro.url.pathname.replace(/\/$/, "") || "/";
 ---
 
@@ -55,7 +61,11 @@ const activePath = Astro.url.pathname.replace(/\/$/, "") || "/";
     >
       <div
         data-page-content
-        class="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 md:px-6 md:py-8"
+        class={
+          fillContent
+            ? "flex min-h-0 w-full min-w-0 flex-1 flex-col"
+            : "mx-auto w-full min-w-0 max-w-6xl px-4 py-6 md:px-6 md:py-8"
+        }
       >
         <slot />
       </div>
@@ -82,7 +92,10 @@ const activePath = Astro.url.pathname.replace(/\/$/, "") || "/";
         const next = event.newDocument.querySelector(selector);
 
         // Persist the React shell, but replace the static Astro page slot.
-        if (current && next) current.replaceChildren(...next.childNodes);
+        if (current && next) {
+          current.className = next.className;
+          current.replaceChildren(...next.childNodes);
+        }
       });
     </script>
   </body>
