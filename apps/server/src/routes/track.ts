@@ -16,6 +16,7 @@ import {
   getListeningActivity,
   getArtistPlayCount,
 } from "../database/queries/listeningActivity";
+import { getRecordingVersions } from "../database/queries/recordings";
 import { isLoggedOrGuest, validate } from "../tools/middleware";
 import { LoggedRequest } from "../tools/types";
 
@@ -44,14 +45,15 @@ router.get("/:id/stats", isLoggedOrGuest, async (req, res) => {
     res.status(404).end();
     return;
   }
+  const versions = await getRecordingVersions(id, track.external_ids?.isrc);
   const promises = [
     getAlbums([track.album]),
-    getTrackListeningTotal(user, id),
+    getTrackListeningTotal(user, versions),
     getArtists([trackArtist]),
-    getTrackFirstAndLastListened(user, track.id),
-    bestPeriodOfTrack(user, track.id),
-    getTrackRecentHistory(user, track.id),
-    getListeningActivity(user, { id: track.id }),
+    getTrackFirstAndLastListened(user, versions),
+    bestPeriodOfTrack(user, versions),
+    getTrackRecentHistory(user, versions),
+    getListeningActivity(user, { id: { $in: versions } }),
     getArtistPlayCount(user, trackArtist),
   ];
   const [
@@ -92,6 +94,7 @@ router.get("/:id/rank", isLoggedOrGuest, async (req, res) => {
     res.status(404).end();
     return;
   }
-  const rank = await getRankOf(ItemType.track, user, id);
+  const versions = await getRecordingVersions(id, track.external_ids?.isrc);
+  const rank = await getRankOf(ItemType.track, user, id, versions);
   res.status(200).send(rank);
 });

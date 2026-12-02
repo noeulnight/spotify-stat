@@ -526,8 +526,8 @@ export function ListeningInsights({
                   {label === "Genres" && (
                     <p className="mb-3 text-xs text-muted-foreground">
                       {Math.round(data.genreCoverage * 100)}% of credited artist
-                      plays have genre data. A play may count in multiple
-                      genres.
+                      plays have genre data from Spotify or MusicBrainz. A play
+                      may count in multiple genres.
                     </p>
                   )}
                   <Ranked

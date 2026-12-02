@@ -2,6 +2,7 @@ import { Timesplit } from "../../tools/types";
 import { ArtistModel, InfosModel } from "../Models";
 import { User } from "../schemas/user";
 import { searchCatalogIds } from "./catalogSearch";
+import { mergeRecordingBuckets } from "./recordings";
 import { getGroupByDateProjection, getGroupingByTimeSplit } from "./statsTools";
 
 export const getArtists = (artistIds: string[]) =>
@@ -86,6 +87,8 @@ export const getMostListenedSongOfArtist = async (
     { $match: { owner: user._id, primaryArtistId: artistId } },
     ...getArtistInfos(artistId),
     { $group: { _id: "$id", count: { $sum: 1 } } },
+    ...mergeRecordingBuckets("$_id", null),
+    { $project: { _id: "$trackId", count: 1 } },
     { $sort: { count: -1, _id: 1 } },
     { $limit: count },
     {

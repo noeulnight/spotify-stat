@@ -1,6 +1,7 @@
 import { getWithDefault } from "../../tools/env";
 import { AlbumModel, ArtistModel, InfosModel, TrackModel } from "../Models";
 import type { User } from "../schemas/user";
+import { getRecordingCodes } from "./recordings";
 
 function increment(counts: Map<string, number>, key: string) {
   counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -35,6 +36,9 @@ export async function getListeningInsights(
   const habits = section === "habits";
   const taste = section === "taste";
   const discoveries = section === "discoveries";
+  const codes =
+    discoveries || section === "recap" ? await getRecordingCodes() : null;
+  const representatives = new Map<string, string>();
   const timezone =
     user.settings.timezone ?? getWithDefault("TIMEZONE", "Europe/Paris");
   const format = new Intl.DateTimeFormat("sv-SE", {
@@ -141,7 +145,11 @@ export async function getListeningInsights(
     const artistIds = new Set(
       [play.primaryArtistId, ...(play.artistIds ?? [])].filter(Boolean),
     );
-    if (discoveries) record(songs, play.id, day, inPeriod);
+    const code = codes?.get(play.id);
+    const songId = code ? (representatives.get(code) ?? play.id) : play.id;
+    if (code && !representatives.has(code)) representatives.set(code, songId);
+
+    if (discoveries) record(songs, songId, day, inPeriod);
     if (taste || discoveries) {
       for (const id of artistIds) record(artists, id, day, inPeriod);
     }
@@ -160,7 +168,7 @@ export async function getListeningInsights(
     }
     if (discoveries && year !== thisYear && day.slice(5) === today.slice(5)) {
       const counts = onThisDay.get(day) ?? new Map();
-      increment(counts, play.id);
+      increment(counts, songId);
       onThisDay.set(day, counts);
     }
     if (section !== "recap") continue;
@@ -177,7 +185,7 @@ export async function getListeningInsights(
     }
     annual.plays++;
     annual.durationMs += duration;
-    increment(annual.songs, play.id);
+    increment(annual.songs, songId);
     increment(annual.albums, play.albumId);
     for (const id of artistIds) increment(annual.artists, id);
   }
@@ -285,7 +293,7 @@ export async function getListeningInsights(
       .select("id name album")
       .lean(),
     ArtistModel.find({ id: { $in: [...new Set(artistIds)] } })
-      .select(taste ? "id name genres" : "id name images")
+      .select(taste ? "id name genres musicBrainzGenres" : "id name images")
       .lean(),
   ]);
   const artworkIds = ranked(selectedAlbums, 3).map(([id]) => id);
@@ -334,8 +342,11 @@ export async function getListeningInsights(
     const plays = artists.get(artist.id)?.selected ?? 0;
     if (!plays) continue;
     genrePlays += plays;
-    if (artist.genres?.length) categorizedArtistPlays += plays;
-    for (const genre of new Set(artist.genres ?? []))
+    const tags = artist.genres?.length
+      ? artist.genres
+      : (artist.musicBrainzGenres ?? []);
+    if (tags.length) categorizedArtistPlays += plays;
+    for (const genre of new Set(tags))
       genres.set(genre, (genres.get(genre) ?? 0) + plays);
   }
   const albums = new Map(albumMetadata.map((album) => [album.id, album]));

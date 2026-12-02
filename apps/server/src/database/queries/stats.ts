@@ -1,6 +1,9 @@
+import type { PipelineStage } from "mongoose";
+
 import { Timesplit } from "../../tools/types";
 import { InfosModel } from "../Models";
 import { User } from "../schemas/user";
+import { mergeRecordingBuckets, recordingKeys } from "./recordings";
 import {
   getRollupAlbumDateRatio,
   getRollupBest,
@@ -9,7 +12,6 @@ import {
   getRollupDifferentArtistsPer,
   getRollupFeatRatio,
   getRollupMostListenedArtist,
-  getRollupSongsPer,
   getRollupTimePer,
 } from "./rollupStats";
 import {
@@ -50,11 +52,15 @@ export const getMostListenedSongs = async (
         count: { $sum: 1 },
       },
     },
-    { $sort: { count: -1, "_id.track": 1 } },
+    ...mergeRecordingBuckets(
+      "$_id.track",
+      getGroupingByTimeSplit(timeSplit, "_id"),
+    ),
+    { $sort: { count: -1, trackId: 1 } },
     {
       $group: {
         _id: getGroupingByTimeSplit(timeSplit, "_id"),
-        tracks: { $push: "$_id.track" },
+        tracks: { $push: "$trackId" },
         counts: { $push: "$count" },
       },
     },
@@ -167,8 +173,6 @@ export const getSongsPer = async (
   end: Date,
   timeSplit = Timesplit.day,
 ) => {
-  const rollup = await getRollupSongsPer(user, start, end, timeSplit);
-  if (rollup) return rollup;
   const res = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
     {
@@ -176,16 +180,18 @@ export const getSongsPer = async (
     },
     {
       $group: {
-        _id: getGroupingByTimeSplit(timeSplit),
+        _id: { ...getGroupingByTimeSplit(timeSplit), track: "$id" },
         count: { $sum: 1 },
-        differents: { $addToSet: "$id" },
       },
     },
-    { $unwind: "$differents" },
+    ...mergeRecordingBuckets(
+      "$_id.track",
+      getGroupingByTimeSplit(timeSplit, "_id"),
+    ),
     {
       $group: {
-        _id: "$_id",
-        count: { $first: "$count" },
+        _id: getGroupingByTimeSplit(timeSplit, "_id"),
+        count: { $sum: "$count" },
         differents: { $sum: 1 },
       },
     },
@@ -489,15 +495,42 @@ export const getBest = async (
   nb: number,
   offset: number,
 ) => {
-  const rollup = await getRollupBest(
-    itemType.collection,
-    user,
-    start,
-    end,
-    nb,
-    offset,
-  );
-  if (rollup) return rollup;
+  const isTrack = itemType.collection === "tracks";
+  if (!isTrack) {
+    const rollup = await getRollupBest(
+      itemType.collection,
+      user,
+      start,
+      end,
+      nb,
+      offset,
+    );
+    if (rollup) return rollup;
+  }
+  const mergeTracks: PipelineStage[] = isTrack
+    ? [
+        ...recordingKeys("$_id"),
+        { $sort: { [getTrackSortType(user)]: -1, _id: 1 } },
+        {
+          $group: {
+            _id: "$recordingKey",
+            representative: { $first: "$$ROOT" },
+            duration_ms: { $sum: "$duration_ms" },
+            count: { $sum: "$count" },
+          },
+        },
+        {
+          $replaceRoot: {
+            newRoot: {
+              $mergeObjects: [
+                "$representative",
+                { duration_ms: "$duration_ms", count: "$count" },
+              ],
+            },
+          },
+        },
+      ]
+    : [];
   return InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
     {
@@ -511,6 +544,8 @@ export const getBest = async (
         trackIds: { $addToSet: "$id" },
       },
     },
+    ...mergeTracks,
+    { $unset: ["recordingKey", "recordingCodes"] },
     { $addFields: { differents: { $size: "$trackIds" } } },
     {
       $facet: {
@@ -557,12 +592,21 @@ export const getBestOfHour = async (
   start: Date,
   end: Date,
 ) => {
-  const rollup = await getRollupBestOfHour(
-    itemType.collection,
-    user,
-    start,
-    end,
-  );
+  const isTrack = itemType.collection === "tracks";
+  const rollup = isTrack
+    ? null
+    : await getRollupBestOfHour(itemType.collection, user, start, end);
+  const mergeTracks: PipelineStage[] = isTrack
+    ? [
+        ...mergeRecordingBuckets("$_id.itemId", { hour: "$_id.hour" }),
+        {
+          $project: {
+            _id: { hour: "$_id.hour", itemId: "$trackId" },
+            total: "$count",
+          },
+        },
+      ]
+    : [{ $set: { total: "$count" } }];
   const bestOfHour =
     rollup ??
     (await InfosModel.aggregate([
@@ -573,9 +617,10 @@ export const getBestOfHour = async (
             hour: getGroupByDateProjection(user.settings.timezone).hour,
             itemId: itemType.field,
           },
-          total: { $sum: 1 },
+          count: { $sum: 1 },
         },
       },
+      ...mergeTracks,
       { $sort: { total: -1, "_id.itemId": 1 } },
       {
         $group: {
@@ -728,7 +773,47 @@ export const getRankOf = async (
   itemType: ItemType,
   user: User,
   itemId: string,
+  trackVersions = [itemId],
 ) => {
+  if (itemType.collection === "tracks") {
+    const rows = await InfosModel.aggregate<{
+      id: string;
+      versions: string[];
+      count: number;
+    }>([
+      { $match: { owner: user._id, blacklistedBy: { $exists: false } } },
+      { $group: { _id: "$id", count: { $sum: 1 } } },
+      ...recordingKeys("$_id"),
+      { $sort: { count: -1, _id: 1 } },
+      {
+        $group: {
+          _id: "$recordingKey",
+          id: { $first: "$_id" },
+          versions: { $push: "$_id" },
+          count: { $sum: "$count" },
+        },
+      },
+      { $sort: { count: -1, id: 1 } },
+    ]);
+    const position = rows.findIndex(({ versions }) =>
+      versions.some((id) => trackVersions.includes(id)),
+    );
+    if (position < 0)
+      return { index: -1, isMax: false, isMin: false, results: [] };
+
+    const count = rows[position]!.count;
+    return {
+      index: rows.findIndex((row) => row.count === count),
+      isMax: position === 0,
+      isMin: position === rows.length - 1,
+      results: rows
+        .slice(Math.max(position - 1, 0), position + 2)
+        .map((row) => ({
+          id: row === rows[position] ? itemId : row.id,
+          count: row.count,
+        })),
+    };
+  }
   const res = await InfosModel.aggregate([
     { $match: { owner: user._id } },
     { $group: { _id: itemType.field, count: { $sum: 1 } } },

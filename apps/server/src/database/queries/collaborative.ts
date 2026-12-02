@@ -1,6 +1,7 @@
 import mongoose, { PipelineStage } from "mongoose";
 
 import { InfosModel } from "../Models";
+import { mergeRecordingBuckets } from "./recordings";
 import {
   basicMatchUsers,
   lightAlbumLookupPipeline,
@@ -45,6 +46,18 @@ function collaborativePipeline(
         count: { $sum: 1 },
       },
     },
+    ...(itemField === "$id"
+      ? [
+          ...mergeRecordingBuckets("$_id.itemId", { owner: "$_id.owner" }),
+          {
+            $project: {
+              _id: { owner: "$_id.owner", itemId: "$_id.recording" },
+              count: 1,
+              trackId: 1,
+            },
+          },
+        ]
+      : []),
     {
       $setWindowFields: {
         partitionBy: "$_id.owner",
@@ -61,6 +74,7 @@ function collaborativePipeline(
     {
       $group: {
         _id: "$_id.itemId",
+        ...(itemField === "$id" ? { trackId: { $min: "$trackId" } } : {}),
         stats: {
           $push: {
             owner: "$_id.owner",
@@ -137,6 +151,7 @@ export const getCollaborativeBestSongs = (
 ) =>
   InfosModel.aggregate([
     ...collaborativePipeline(users, start, end, "$id", mode, limit),
+    { $set: { _id: "$trackId" } },
     { $lookup: lightTrackLookupPipeline("_id") },
     { $unwind: "$track" },
     { $lookup: lightAlbumLookupPipeline() },

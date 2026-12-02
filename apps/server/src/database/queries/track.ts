@@ -17,9 +17,12 @@ export const searchTrack = async (str: string, limit = 20) => {
 export const getTrackListenedCount = (user: User, trackId: string) =>
   InfosModel.where({ owner: user._id, id: trackId }).countDocuments();
 
-export const getTrackListeningTotal = async (user: User, trackId: string) => {
+export const getTrackListeningTotal = async (
+  user: User,
+  trackIds: string[],
+) => {
   const [total] = await InfosModel.aggregate([
-    { $match: { owner: user._id, id: trackId } },
+    { $match: { owner: user._id, id: { $in: trackIds } } },
     {
       $group: {
         _id: null,
@@ -34,10 +37,10 @@ export const getTrackListeningTotal = async (user: User, trackId: string) => {
 
 export const getTrackFirstAndLastListened = async (
   user: User,
-  trackId: string,
+  trackIds: string[],
 ) => {
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, id: trackId } },
+    { $match: { owner: user._id, id: { $in: trackIds } } },
     { $sort: { played_at: 1, _id: 1 } },
     {
       $group: {
@@ -50,9 +53,9 @@ export const getTrackFirstAndLastListened = async (
   return res[0];
 };
 
-export const bestPeriodOfTrack = async (user: User, trackId: string) => {
+export const bestPeriodOfTrack = async (user: User, trackIds: string[]) => {
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, id: trackId } },
+    { $match: { owner: user._id, id: { $in: trackIds } } },
     {
       $project: { ...getGroupByDateProjection(user.settings.timezone), id: 1 },
     },
@@ -73,9 +76,9 @@ export const bestPeriodOfTrack = async (user: User, trackId: string) => {
   return res;
 };
 
-export const getTrackRecentHistory = async (user: User, trackId: string) =>
+export const getTrackRecentHistory = async (user: User, trackIds: string[]) =>
   InfosModel.find()
-    .where({ owner: user._id, id: trackId })
+    .where({ owner: user._id, id: { $in: trackIds } })
     .limit(10)
     .sort({ played_at: -1, _id: -1 });
 

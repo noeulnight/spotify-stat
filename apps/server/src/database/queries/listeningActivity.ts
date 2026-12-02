@@ -8,7 +8,7 @@ import { User } from "../schemas/user";
 
 export async function getListeningActivity(
   user: User,
-  filter: { id: string } | { primaryArtistId: string },
+  filter: { id: string | { $in: string[] } } | { primaryArtistId: string },
 ) {
   const timezone =
     user.settings.timezone ?? getWithDefault("TIMEZONE", "Europe/Paris");

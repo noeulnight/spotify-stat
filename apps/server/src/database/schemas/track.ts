@@ -10,6 +10,7 @@ export interface Track {
   duration_ms: number;
   explicit: boolean;
   external_urls: any;
+  external_ids?: { isrc?: string };
   href: string;
   id: string;
   is_local: boolean;
@@ -38,6 +39,7 @@ export const TrackSchema = new Schema<Track>(
     duration_ms: Number,
     explicit: Boolean,
     external_urls: Object,
+    external_ids: { isrc: String },
     href: String,
     id: { type: String, unique: true },
     is_local: Boolean,
