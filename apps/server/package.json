@@ -20,7 +20,7 @@
     "jsonwebtoken": "^9.0.3",
     "migrate": "^2.1.0",
     "mongodb": "^7.3.0",
-    "mongoose": "^9.7.1",
+    "mongoose": "^9.13.1",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
     "prom-client": "^15.1.3",
