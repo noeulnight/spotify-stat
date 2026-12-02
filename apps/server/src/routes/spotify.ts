@@ -25,6 +25,7 @@ import {
   getCollaborativeBestArtists,
   getCollaborativeBestSongs,
 } from "../database/queries/collaborative";
+import { getListeningInsights } from "../database/queries/listeningInsights";
 import { playbackActions } from "../tools/apis/playback";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { DateFormatter, intervalToDisplay } from "../tools/date";
@@ -158,6 +159,17 @@ const interval = z.object({
     toDate,
     z.date().default(() => new Date()),
   ),
+});
+
+router.get("/insights", isLoggedOrGuest, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { start, end, section } = validate(
+    req.query,
+    interval
+      .extend({ section: z.enum(["habits", "taste", "discoveries", "recap"]) })
+      .refine((range) => range.start < range.end),
+  );
+  res.json(await getListeningInsights(user, start, end, section));
 });
 
 const longestSessionsSchema = interval.extend({

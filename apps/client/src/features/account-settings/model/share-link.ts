@@ -1,3 +1,5 @@
+import { isListeningInsight } from "../../../shared/config/listening-insights";
+
 export function isShareablePage(pathname: string) {
   const path =
     pathname.replace(/^\/share\/[^/]+(?=\/|$)/, "").replace(/\/$/, "") || "/";
@@ -10,7 +12,9 @@ export function isShareablePage(pathname: string) {
       "/top/songs",
       "/top/albums",
       "/top/artists",
-    ].includes(path) || /^\/(songs|albums|artists)\/[^/]+$/.test(path)
+    ].includes(path) ||
+    (path.startsWith("/stats/") && isListeningInsight(path.slice(7))) ||
+    /^\/(songs|albums|artists)\/[^/]+$/.test(path)
   );
 }
 

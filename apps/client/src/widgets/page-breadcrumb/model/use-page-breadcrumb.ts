@@ -1,3 +1,7 @@
+import {
+  isListeningInsight,
+  listeningInsights,
+} from "../../../shared/config/listening-insights";
 import { useAccount } from "../../../entities/account";
 import { useAlbums, useArtists, useTracks } from "../../../entities/listening";
 import { useApiRuntime } from "../../../shared/api";
@@ -55,6 +59,12 @@ export function usePageBreadcrumb(activePath: string, publicToken?: string) {
     ];
 
   if (path === "/stats") return [{ label: "Stats" }];
+  const section = path.startsWith("/stats/") ? path.slice(7) : undefined;
+  if (isListeningInsight(section))
+    return [
+      { label: "Stats", href: `${prefix}/stats` },
+      { label: listeningInsights[section] },
+    ];
   if (path === "/recent") return [{ label: "Recent" }];
   if (path === "/now-playing") return [{ label: "Now playing" }];
   if (path === "/recommendations") return [{ label: "Recommendations" }];

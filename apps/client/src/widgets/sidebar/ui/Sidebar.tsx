@@ -1,7 +1,12 @@
+import { listeningInsights } from "../../../shared/config/listening-insights";
 import type { IconType } from "react-icons";
 import {
   RiAlbumFill,
   RiBarChart2Fill,
+  RiCalendarCheckFill,
+  RiCompass3Fill,
+  RiDiscFill,
+  RiTrophyFill,
   RiHomeFill,
   RiMusic2Fill,
   RiTimeFill,
@@ -38,12 +43,37 @@ const menuGroups: {
     items: [
       { label: "Home", icon: RiHomeFill, href: "/" },
       { label: "Recent", icon: RiHistoryFill, href: "/recent" },
-      { label: "Stats", icon: RiBarChart2Fill, href: "/stats" },
       { label: "Longest session", icon: RiTimeFill, href: "/longest-session" },
       {
         label: "Recommendations",
         icon: RiMusic2Line,
         href: "/recommendations",
+      },
+    ],
+  },
+  {
+    label: "Stats",
+    items: [
+      { label: "Overview", icon: RiBarChart2Fill, href: "/stats" },
+      {
+        label: listeningInsights.habits,
+        icon: RiCalendarCheckFill,
+        href: "/stats/habits",
+      },
+      {
+        label: listeningInsights.taste,
+        icon: RiDiscFill,
+        href: "/stats/taste",
+      },
+      {
+        label: listeningInsights.discoveries,
+        icon: RiCompass3Fill,
+        href: "/stats/discoveries",
+      },
+      {
+        label: listeningInsights.recap,
+        icon: RiTrophyFill,
+        href: "/stats/recap",
       },
     ],
   },

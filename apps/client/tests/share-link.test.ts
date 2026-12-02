@@ -53,3 +53,24 @@ test("sharing requires a token and a supported public page", () => {
   }
   assert.equal(createShareLink("https://example.test/stats", ""), null);
 });
+
+test("insight share links retain the selected date range or recap year", () => {
+  assert.equal(
+    createShareLink(
+      "https://example.test/stats/habits?period=7&end=2026-12-02T00%3A00%3A00Z",
+      "guest",
+    ),
+    "https://example.test/share/guest/stats/habits?period=7&end=2026-12-02T00%3A00%3A00Z",
+  );
+  assert.equal(
+    createShareLink(
+      "https://example.test/share/old/stats/recap?year=2025",
+      "guest",
+    ),
+    "https://example.test/share/guest/stats/recap?year=2025",
+  );
+  assert.equal(
+    createShareLink("https://example.test/stats/unknown", "guest"),
+    null,
+  );
+});

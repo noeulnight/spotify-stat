@@ -1,0 +1,23 @@
+---
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import {
+  isListeningInsight,
+  listeningInsights,
+} from "../../../../shared/config/listening-insights";
+import { ListeningInsights } from "../../../../widgets/stats";
+
+export const prerender = false;
+const { insight, token } = Astro.params;
+if (!isListeningInsight(insight) || !token)
+  return new Response(null, { status: 404 });
+const label = listeningInsights[insight];
+---
+
+<AppLayout title={`${label} · Spotistat`} publicToken={token}>
+  <ListeningInsights
+    section={insight}
+    label={label}
+    publicToken={token}
+    client:only="react"
+  />
+</AppLayout>

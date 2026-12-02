@@ -1,0 +1,23 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import {
+  isListeningInsight,
+  listeningInsights,
+} from "../../shared/config/listening-insights";
+import { ListeningInsights } from "../../widgets/stats";
+
+export function getStaticPaths() {
+  return Object.entries(listeningInsights).map(([insight, label]) => ({
+    params: { insight },
+    props: { label },
+  }));
+}
+
+const { insight } = Astro.params;
+if (!isListeningInsight(insight)) return new Response(null, { status: 404 });
+const { label } = Astro.props;
+---
+
+<AppLayout title={`${label} · Spotistat`}>
+  <ListeningInsights section={insight} label={label} client:only="react" />
+</AppLayout>
