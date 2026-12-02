@@ -17,8 +17,6 @@ RUN CI=true pnpm --filter spotistat... install --prod --frozen-lockfile
 
 FROM node:26.14.0-alpine
 
-RUN apk upgrade --no-cache
-
 WORKDIR /app/apps/client
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=builder /app/node_modules /app/node_modules

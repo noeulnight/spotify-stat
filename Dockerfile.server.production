@@ -36,8 +36,6 @@ RUN CI=true pnpm install --production --frozen-lockfile
 
 FROM node:26.14.0-alpine
 
-RUN apk upgrade --no-cache
-
 ARG NODE_ENV
 ENV NODE_ENV=${NODE_ENV:-production}
 
