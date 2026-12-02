@@ -403,9 +403,18 @@ export async function getListeningInsights(
     },
     averageReleaseAge: datedPlays ? releaseAgeTotal / datedPlays : null,
     genreCoverage: genrePlays ? categorizedArtistPlays / genrePlays : 0,
-    discoveries: Object.entries({ ...songLists, ...artistLists }).map(
-      ([label, rows]) => ({ label, rows: named(rows ?? []) }),
-    ),
+    discoveries: [
+      ...Object.entries(songLists).map(([label, rows]) => ({
+        label,
+        kind: "song",
+        rows: named(rows ?? []),
+      })),
+      ...Object.entries(artistLists).map(([label, rows]) => ({
+        label,
+        kind: "artist",
+        rows: named(rows ?? []),
+      })),
+    ],
     annual: annual.map((row) => ({
       ...row,
       topSongs: named(row.topSongs),

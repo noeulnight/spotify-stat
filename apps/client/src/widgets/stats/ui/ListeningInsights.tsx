@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useApiRuntime } from "../../../shared/api";
+import { AlbumLink, ArtistLink, SongLink } from "../../../entities/listening";
 import { ImageIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../../../shared/ui/avatar";
 import { Button } from "../../../shared/ui/button";
@@ -23,6 +24,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../../shared/ui/tooltip";
+
+type MediaKind = "song" | "artist" | "album";
 
 type Totals = { plays: number; durationMs: number };
 type Ranking = {
@@ -50,7 +53,7 @@ type Insights = {
   longestStreak: number;
   distributions: Record<string, [string, number][]>;
   genreCoverage: number;
-  discoveries: { label: string; rows: Ranking }[];
+  discoveries: { label: string; kind: "song" | "artist"; rows: Ranking }[];
   annual: Recap[];
   anniversaries: { date: string; songs: Ranking }[];
 };
@@ -101,44 +104,76 @@ function Values({
   );
 }
 
-function Ranked({ rows, bars = false }: { rows: Ranking; bars?: boolean }) {
+function Ranked({
+  rows,
+  kind,
+  publicToken,
+}: {
+  rows: Ranking;
+  kind?: MediaKind;
+  publicToken?: string;
+}) {
   const max = Math.max(1, ...rows.map((row) => row.count));
   if (!rows.length)
     return <p className="text-muted-foreground">No matches for this period</p>;
   return (
     <ol className="space-y-1.5">
-      {rows.map((row) => (
-        <li key={row.id}>
-          <div className="flex items-center gap-3 py-1">
-            {!bars && (
-              <Avatar className="size-11 rounded-lg after:rounded-[inherit]">
-                <AvatarImage
-                  src={row.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  className="rounded-[inherit]"
-                />
-                <AvatarFallback className="rounded-[inherit]">
-                  <ImageIcon aria-hidden="true" className="size-4" />
-                </AvatarFallback>
-              </Avatar>
-            )}
-            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+      {rows.map((row) => {
+        const media = { id: row.id, name: row.label };
+        const content = kind ? (
+          <span className="inline-flex max-w-full items-center gap-3">
+            <Avatar className="size-11 rounded-lg after:rounded-[inherit]">
+              <AvatarImage
+                src={row.imageUrl}
+                alt=""
+                loading="lazy"
+                className="rounded-[inherit]"
+              />
+              <AvatarFallback className="rounded-[inherit]">
+                <ImageIcon aria-hidden="true" className="size-4" />
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 font-medium wrap-anywhere">
               {row.label}
             </span>
-            <span className="shrink-0 text-muted-foreground tabular-nums">
-              {number.format(row.count)}
-            </span>
-          </div>
-          {bars && (
-            <div
-              className="mt-1 h-1 rounded-full bg-primary/60"
-              aria-hidden="true"
-              style={{ width: `${(100 * row.count) / max}%` }}
-            />
-          )}
-        </li>
-      ))}
+          </span>
+        ) : (
+          row.label
+        );
+        return (
+          <li key={row.id}>
+            <div className="flex items-center gap-3 py-1">
+              <div className="min-w-0 flex-1 font-medium wrap-anywhere">
+                {kind === "song" ? (
+                  <SongLink song={media} publicToken={publicToken}>
+                    {content}
+                  </SongLink>
+                ) : kind === "artist" ? (
+                  <ArtistLink artist={media} publicToken={publicToken}>
+                    {content}
+                  </ArtistLink>
+                ) : kind === "album" ? (
+                  <AlbumLink album={media} publicToken={publicToken}>
+                    {content}
+                  </AlbumLink>
+                ) : (
+                  content
+                )}
+              </div>
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {number.format(row.count)}
+              </span>
+            </div>
+            {!kind && (
+              <div
+                className="mt-1 h-1 rounded-full bg-primary/60"
+                aria-hidden="true"
+                style={{ width: `${(100 * row.count) / max}%` }}
+              />
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -531,7 +566,6 @@ export function ListeningInsights({
                     </p>
                   )}
                   <Ranked
-                    bars
                     rows={rows.map(([label, count]) => ({
                       id: label,
                       label,
@@ -546,13 +580,13 @@ export function ListeningInsights({
       )}
       {section === "discoveries" && (
         <div className="gap-5 lg:columns-2 [&>[data-slot=card]]:mb-5 [&>[data-slot=card]]:break-inside-avoid">
-          {data.discoveries.map(({ label, rows }) => (
+          {data.discoveries.map(({ label, kind, rows }) => (
             <Card key={label}>
               <CardHeader>
                 <CardTitle>{label}</CardTitle>
               </CardHeader>
               <CardContent>
-                <Ranked rows={rows} />
+                <Ranked rows={rows} kind={kind} publicToken={publicToken} />
               </CardContent>
             </Card>
           ))}
@@ -565,7 +599,11 @@ export function ListeningInsights({
                 data.anniversaries.map(({ date, songs }) => (
                   <div key={date}>
                     <p className="font-medium">{date}</p>
-                    <Ranked rows={songs} />
+                    <Ranked
+                      rows={songs}
+                      kind="song"
+                      publicToken={publicToken}
+                    />
                   </div>
                 ))
               ) : (
@@ -612,16 +650,16 @@ export function ListeningInsights({
               <div className="grid gap-4 md:grid-cols-3">
                 {(
                   [
-                    ["Top songs", recap.topSongs],
-                    ["Top artists", recap.topArtists],
-                    ["Top albums", recap.topAlbums],
+                    ["Top songs", recap.topSongs, "song"],
+                    ["Top artists", recap.topArtists, "artist"],
+                    ["Top albums", recap.topAlbums, "album"],
                   ] as const
-                ).map(([label, rows]) => (
+                ).map(([label, rows, kind]) => (
                   <div key={label}>
                     <h3 className="mb-3 border-b pb-2 text-base font-semibold">
                       {label}
                     </h3>
-                    <Ranked rows={rows} />
+                    <Ranked rows={rows} kind={kind} publicToken={publicToken} />
                   </div>
                 ))}
               </div>
